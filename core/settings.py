@@ -26,6 +26,7 @@ AUTH_USER_MODEL = 'usuarios.Usuario'
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -73,7 +74,15 @@ TIME_ZONE = 'America/Recife'
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+WHITENOISE_USE_FINDERS = True
+
+# Descomente a linha abaixo SOMENTE se existir uma pasta "static" na raiz (ao lado do manage.py)
+# STATICFILES_DIRS = [BASE_DIR / 'static']
+
+# Libera login, cadastro e formulários (POST) vindos do domínio HTTPS da Vercel
+CSRF_TRUSTED_ORIGINS = ['https://*.vercel.app']
 
 MAILERS = {
     'default': {
