@@ -143,7 +143,7 @@
 
                         <!-- Caso 2: Confirmação Bilateral (Concluído ou Cancelado) -->
                         {% if ag.status == 'confirmado' or ag.status == 'aguardando_confirmacao' or ag.status == 'divergente' %}
-                            {% if user.tipo_usuario == 'cliente' and ag.confirmacao_cliente == 'pendente' or ag.status == 'divergente' %}
+                            {% if user.tipo_usuario == 'cliente' and ag.confirmacao_cliente == 'pendente' %}
                                 <form method="POST" action="{% url 'confirmar_status_agendamento' ag.id %}">
                                     {% csrf_token %}
                                     <input type="hidden" name="decisao" value="concluido">
@@ -154,7 +154,7 @@
                                     <input type="hidden" name="decisao" value="cancelado">
                                     <button type="submit" class="btn btn--perigo-outline btn--sm">✕ Marcar Cancelado</button>
                                 </form>
-                            {% elif user.tipo_usuario == 'prestador' and ag.confirmacao_prestador == 'pendente' or ag.status == 'divergente' %}
+                            {% elif user.tipo_usuario == 'prestador' and ag.confirmacao_prestador == 'pendente' %}
                                 <form method="POST" action="{% url 'confirmar_status_agendamento' ag.id %}">
                                     {% csrf_token %}
                                     <input type="hidden" name="decisao" value="concluido">
@@ -164,6 +164,17 @@
                                     {% csrf_token %}
                                     <input type="hidden" name="decisao" value="cancelado">
                                     <button type="submit" class="btn btn--perigo-outline btn--sm">✕ Marcar Cancelado</button>
+                                </form>
+                            {% elif ag.status == 'divergente' %}
+                                <form method="POST" action="{% url 'confirmar_status_agendamento' ag.id %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="decisao" value="concluido">
+                                    <button type="submit" class="btn btn--verde btn--sm">✓ Alinhar: Concluído</button>
+                                </form>
+                                <form method="POST" action="{% url 'confirmar_status_agendamento' ag.id %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="decisao" value="cancelado">
+                                    <button type="submit" class="btn btn--perigo-outline btn--sm">✕ Alinhar: Cancelado</button>
                                 </form>
                             {% endif %}
                         {% endif %}
