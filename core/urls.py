@@ -16,30 +16,8 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include
-import io
-import traceback
-from django.core.management import call_command
-from django.http import HttpResponse
-
-
-def criar_tabelas_supabase(request):
-    saida = io.StringIO()
-    try:
-        call_command('migrate', interactive=False, verbosity=2, stdout=saida, stderr=saida)
-        return HttpResponse(
-            "TABELAS CRIADAS COM SUCESSO!\n\n" + saida.getvalue(),
-            content_type="text/plain; charset=utf-8",
-        )
-    except Exception:
-        return HttpResponse(
-            "ERRO AO CRIAR TABELAS:\n\n" + saida.getvalue() + "\n" + traceback.format_exc(),
-            status=500,
-            content_type="text/plain; charset=utf-8",
-        )
-
 
 urlpatterns = [
-    path('setup-db-temp/', criar_tabelas_supabase),
     path('admin/', admin.site.urls),
     path('', include('usuarios.urls')),
     path('servicos/', include('servicos.urls')),
