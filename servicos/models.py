@@ -338,10 +338,9 @@ class Agendamento(models.Model):
 
     @property
     def prestador_responsavel(self):
-        """Retorna o objeto Usuario do prestador deste agendamento."""
-        if self.prestador:
+        if self.prestador_id:
             return self.prestador
-        if self.servico:
+        if self.servico_id:
             return self.servico.prestador
         return None
 
