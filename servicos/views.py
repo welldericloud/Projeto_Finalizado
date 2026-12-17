@@ -502,28 +502,29 @@ def confirmar_status_agendamento(request, agendamento_id):
 
         if decisao not in ('concluido', 'cancelado'):
             messages.error(request, 'Opção inválida.')
-            return redirect('painel')
+            return redirect(request.POST.get('next') or 'painel')
 
         agendamento.registrar_confirmacao(request.user, decisao, motivo=motivo)
 
         if agendamento.status == Agendamento.Status.CONCLUIDO:
             messages.success(
                 request,
-                'Serviço confirmado como CONCLUÍDO por ambas as partes! A avaliação mútua está liberada.'
+                'Serviço CONCLUÍDO por ambas as partes! A avaliação mútua está liberada.'
             )
             return redirect('avaliar_agendamento', agendamento_id=agendamento.id)
         elif agendamento.status == Agendamento.Status.CANCELADO:
-            messages.info(request, 'Cancelamento confirmado por ambas as partes.')
+            messages.info(request, 'Cancelamento/exclusão confirmado por ambas as partes.')
         elif agendamento.status == Agendamento.Status.DIVERGENTE:
             messages.warning(
                 request,
                 'Atenção: uma parte marcou como Concluído e a outra como Cancelado. '
-                'Alinhem o status para encerrar corretamente.'
+                'Ambos precisam alinhar a mesma decisão para encerrar corretamente.'
             )
         else:
             messages.info(
                 request,
-                'Sua confirmação foi registrada! Aguardando a outra parte informar.'
+                'Sua confirmação foi registrada! Agora a outra parte precisa confirmar também '
+                'para concluir o serviço e liberar a avaliação.'
             )
 
     return redirect(request.POST.get('next') or 'painel')
@@ -637,12 +638,10 @@ def kanban_servicos(request):
             .select_related('demanda', 'demanda__categoria', 'demanda__cliente')
         )
 
-    # Anota informações auxiliares em cada agendamento
     for ag in agendamentos:
         ag.ja_avaliei = ag.usuario_ja_avaliou(usuario)
         ag.outra_parte = ag.obter_outra_parte(usuario)
 
-    # Distribui os agendamentos nas colunas do Kanban
     col_pendentes = [a for a in agendamentos if a.status == 'pendente']
     col_confirmados = [a for a in agendamentos if a.status == 'confirmado']
     col_aguardando = [a for a in agendamentos if a.status in ('aguardando_confirmacao', 'divergente')]
@@ -687,7 +686,6 @@ def kanban_mover_card(request):
     if not (is_cliente or is_prestador):
         return JsonResponse({'ok': False, 'erro': 'Sem permissão neste card.'}, status=403)
 
-    # Transição 1: Prestador arrasta de 'pendente' para 'confirmados'
     if coluna_destino == 'confirmados':
         if is_prestador and agendamento.status == Agendamento.Status.PENDENTE:
             agendamento.status = Agendamento.Status.CONFIRMADO
@@ -701,7 +699,6 @@ def kanban_mover_card(request):
             'erro': 'Apenas o prestador pode aceitar um agendamento pendente.'
         }, status=400)
 
-    # Transição 2: Cliente ou Prestador arrasta para 'aguardando' ou 'concluidos' -> registra conclusão bilateral
     if coluna_destino in ('aguardando', 'concluidos'):
         if agendamento.status in ('confirmado', 'aguardando_confirmacao', 'divergente'):
             agendamento.registrar_confirmacao(request.user, Agendamento.ConfirmacaoParte.CONCLUIDO)
@@ -719,7 +716,6 @@ def kanban_mover_card(request):
             'erro': 'Este card precisa estar Confirmado antes de ser concluído.'
         }, status=400)
 
-    # Transição 3: Arrastar para 'cancelados' -> registra cancelamento bilateral (ou recusa se pendente)
     if coluna_destino == 'cancelados':
         if is_prestador and agendamento.status == Agendamento.Status.PENDENTE:
             agendamento.status = Agendamento.Status.RECUSADO
