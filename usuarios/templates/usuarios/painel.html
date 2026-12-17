@@ -1,0 +1,316 @@
+{% extends 'usuarios/index.html' %}
+
+{% block titulo %}Meu Painel | Conecta Serviços{% endblock %}
+
+{% block conteudo %}
+<!-- Cabeçalho do Painel com Reputação (Últimas 100 Avaliações) -->
+<div class="page-header">
+    <div>
+        <h1>Olá, {{ user.first_name|default:user.username }}! 👋</h1>
+        <p>Acompanhe seus atendimentos, confirme conclusões e gerencie suas avaliações.</p>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+        <span class="reputacao-pill" style="padding: 0.45rem 0.95rem; font-size: 0.92rem;"
+              title="Média calculada sobre no máximo as 100 avaliações mais recentes">
+            <span class="reputacao-pill__estrela">★</span>
+            {% if total_avaliacoes > 0 %}
+                Sua Reputação: <strong>{{ minha_media }}</strong> ({{ total_avaliacoes }} av.)
+            {% else %}
+                Sem avaliações ainda
+            {% endif %}
+        </span>
+
+        <a href="{% url 'kanban_servicos' %}" class="btn btn--azul btn--sm">🗂️ Ver Quadro Kanban</a>
+
+        {% if user.tipo_usuario == 'cliente' %}
+            <a href="{% url 'criar_demanda' %}" class="btn btn--laranja btn--sm">+ Nova Solicitação / Mural</a>
+        {% elif user.tipo_usuario == 'prestador' %}
+            <a href="{% url 'mural_demandas' %}" class="btn btn--verde btn--sm">📋 Ver Mural de Demandas</a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Cards de Resumo (KPIs) -->
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-card__valor">{{ resumo_kpi.total_agendamentos }}</div>
+        <div class="kpi-card__rotulo">Total de Serviços</div>
+    </div>
+    <div class="kpi-card kpi-card--laranja">
+        <div class="kpi-card__valor">{{ resumo_kpi.em_andamento }}</div>
+        <div class="kpi-card__rotulo">Ativos / Aguardando Confirmação</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-card__valor">{{ resumo_kpi.concluidos }}</div>
+        <div class="kpi-card__rotulo">Concluídos Bilateralmente</div>
+    </div>
+    <div class="kpi-card kpi-card--laranja">
+        <div class="kpi-card__valor">{{ resumo_kpi.pendentes_avaliacao }}</div>
+        <div class="kpi-card__rotulo">Aguardando Sua Avaliação</div>
+    </div>
+</div>
+
+<!-- =========================================================================
+     SEÇÃO 1: AGENDAMENTOS E CONFIRMAÇÃO BILATERAL + AVALIAÇÃO MÚTUA
+     ========================================================================= -->
+<section style="margin-bottom: 2.5rem;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <h2 style="color: var(--verde-escuro);">
+            {% if user.tipo_usuario == 'cliente' %}
+                🛠️ Meus Serviços Contratados
+            {% else %}
+                💼 Atendimentos e Solicitações Recebidas
+            {% endif %}
+        </h2>
+        {% if user.tipo_usuario == 'prestador' %}
+            <div style="display:flex; gap:0.5rem;">
+                <a href="{% url 'novo_servico' %}" class="btn btn--verde btn--sm">+ Novo Serviço</a>
+                <a href="{% url 'nova_disponibilidade' %}" class="btn btn--neutro btn--sm">⏰ Configurar Horários</a>
+            </div>
+        {% endif %}
+    </div>
+
+    {% if agendamentos %}
+        <div class="grid-cards">
+            {% for ag in agendamentos %}
+                <article class="card">
+                    <div>
+                        <div class="card__topo">
+                            <span class="badge badge--{{ ag.status }}">{{ ag.get_status_display }}</span>
+
+                            {% if ag.outra_parte %}
+                                <span class="reputacao-pill" title="Média das últimas 100 avaliações">
+                                    <span class="reputacao-pill__estrela">★</span>
+                                    {% if ag.outra_parte.total_avaliacoes_recentes > 0 %}
+                                        {{ ag.outra_parte.nota_media }} ({{ ag.outra_parte.total_avaliacoes_recentes }})
+                                    {% else %}
+                                        Novo
+                                    {% endif %}
+                                </span>
+                            {% endif %}
+                        </div>
+
+                        <h3 class="card__titulo">{{ ag.titulo_servico }}</h3>
+
+                        <p style="font-size:0.9rem; color:var(--texto-secundario);">
+                            {% if user.tipo_usuario == 'cliente' %}
+                                <strong>Prestador:</strong> {{ ag.prestador_responsavel.nome_exibicao }}
+                            {% else %}
+                                <strong>Cliente:</strong> {{ ag.cliente.nome_exibicao }}
+                            {% endif %}
+                        </p>
+
+                        <p style="font-size:0.88rem; color:var(--texto-secundario);">
+                            <strong>Data:</strong> {{ ag.data|date:"d/m/Y" }} às {{ ag.horario_inicio|time:"H:i" }}
+                            {% if ag.horario_fim %} até {{ ag.horario_fim|time:"H:i" }}{% endif %}
+                        </p>
+
+                        {% if ag.valor_exibicao %}
+                            <p style="font-size:0.9rem; font-weight:700; color:var(--verde-escuro); margin-top:0.25rem;">
+                                Valor: R$ {{ ag.valor_exibicao }}
+                            </p>
+                        {% endif %}
+
+                        <!-- Painel Visual da Regra 1: Confirmação Bilateral -->
+                        {% if ag.status != 'pendente' and ag.status != 'recusado' %}
+                            <div class="info-box">
+                                <div class="bilateral-linha">
+                                    <span>Confirmação do Cliente:</span>
+                                    <strong>{{ ag.get_confirmacao_cliente_display }}</strong>
+                                </div>
+                                <div class="bilateral-linha">
+                                    <span>Confirmação do Prestador:</span>
+                                    <strong>{{ ag.get_confirmacao_prestador_display }}</strong>
+                                </div>
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Botões de Ação Dinâmicos -->
+                    <div class="grupo-acoes">
+                        <!-- Caso 1: Prestador aceita ou recusa agendamento pendente -->
+                        {% if user.tipo_usuario == 'prestador' and ag.status == 'pendente' %}
+                            <form method="POST" action="{% url 'atualizar_agendamento' ag.id 'confirmar' %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn--verde btn--sm">✓ Aceitar</button>
+                            </form>
+                            <form method="POST" action="{% url 'atualizar_agendamento' ag.id 'recusar' %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn--perigo-outline btn--sm">✕ Recusar</button>
+                            </form>
+                        {% endif %}
+
+                        <!-- Caso 2: Confirmação Bilateral (Concluído ou Cancelado) -->
+                        {% if ag.status == 'confirmado' or ag.status == 'aguardando_confirmacao' or ag.status == 'divergente' %}
+                            {% if user.tipo_usuario == 'cliente' and ag.confirmacao_cliente == 'pendente' or ag.status == 'divergente' %}
+                                <form method="POST" action="{% url 'confirmar_status_agendamento' ag.id %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="decisao" value="concluido">
+                                    <button type="submit" class="btn btn--verde btn--sm">✓ Marcar Concluído</button>
+                                </form>
+                                <form method="POST" action="{% url 'confirmar_status_agendamento' ag.id %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="decisao" value="cancelado">
+                                    <button type="submit" class="btn btn--perigo-outline btn--sm">✕ Marcar Cancelado</button>
+                                </form>
+                            {% elif user.tipo_usuario == 'prestador' and ag.confirmacao_prestador == 'pendente' or ag.status == 'divergente' %}
+                                <form method="POST" action="{% url 'confirmar_status_agendamento' ag.id %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="decisao" value="concluido">
+                                    <button type="submit" class="btn btn--verde btn--sm">✓ Marcar Concluído</button>
+                                </form>
+                                <form method="POST" action="{% url 'confirmar_status_agendamento' ag.id %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="decisao" value="cancelado">
+                                    <button type="submit" class="btn btn--perigo-outline btn--sm">✕ Marcar Cancelado</button>
+                                </form>
+                            {% endif %}
+                        {% endif %}
+
+                        <!-- Caso 3: Avaliação Mútua liberada SOMENTE após conclusão bilateral -->
+                        {% if ag.pode_avaliar %}
+                            {% if not ag.ja_avaliei %}
+                                <a href="{% url 'avaliar_agendamento' ag.id %}" class="btn btn--laranja btn--sm">
+                                    ⭐ Avaliar {% if user.tipo_usuario == 'cliente' %}Prestador{% else %}Cliente{% endif %}
+                                </a>
+                            {% else %}
+                                <span class="badge badge--concluido">✓ Avaliação Enviada</span>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="info-box" style="text-align:center; padding:2rem;">
+            <p>Nenhum agendamento registrado ainda.</p>
+        </div>
+    {% endif %}
+</section>
+
+<!-- =========================================================================
+     SEÇÃO 2 (CLIENTE): DEMANDAS PUBLICADAS NO MURAL E PROPOSTAS RECEBIDAS
+     ========================================================================= -->
+{% if user.tipo_usuario == 'cliente' %}
+<section>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <h2 style="color: var(--verde-escuro);">📢 Minhas Solicitações e Propostas do Mural</h2>
+        <a href="{% url 'criar_demanda' %}" class="btn btn--laranja btn--sm">+ Postar Nova Demanda</a>
+    </div>
+
+    {% if minhas_demandas %}
+        <div class="grid-cards">
+            {% for demanda in minhas_demandas %}
+                <article class="card">
+                    <div>
+                        <div class="card__topo">
+                            <span class="badge badge--categoria">{{ demanda.categoria.nome }}</span>
+                            <span class="badge badge--confirmado">{{ demanda.get_status_display }}</span>
+                        </div>
+                        <h3 class="card__titulo">{{ demanda.titulo }}</h3>
+                        <p style="font-size:0.86rem; color:var(--texto-secundario);">
+                            📍 {{ demanda.bairro }}, {{ demanda.cidade }} | 📅 {{ demanda.data_desejada|date:"d/m/Y" }}
+                        </p>
+
+                        <h4 style="font-size:0.9rem; margin-top:0.9rem; color:var(--verde-escuro);">
+                            Prestadores Candidatos ({{ demanda.candidaturas.count }}):
+                        </h4>
+
+                        {% for cand in demanda.candidaturas.all %}
+                            <div class="info-box">
+                                <div style="display:flex; justify-content:space-between; align-items:center;">
+                                    <strong>{{ cand.prestador.nome_exibicao }}</strong>
+                                    <span class="reputacao-pill">
+                                        ★ {{ cand.reputacao_prestador.0 }} ({{ cand.reputacao_prestador.1 }})
+                                    </span>
+                                </div>
+                                <p style="margin-top:0.35rem;">"{{ cand.mensagem }}"</p>
+                                {% if cand.valor_proposto %}
+                                    <p><strong>Valor proposto:</strong> R$ {{ cand.valor_proposto }}</p>
+                                {% endif %}
+
+                                {% if demanda.status == 'aberta' %}
+                                    <form method="POST" action="{% url 'aceitar_candidatura' cand.id %}" style="margin-top:0.55rem;">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn--verde btn--sm" style="width:100%;">
+                                            ✓ Escolher este Prestador
+                                        </button>
+                                    </form>
+                                {% elif cand.aceita %}
+                                    <span class="badge badge--concluido" style="margin-top:0.4rem;">✓ Prestador Escolhido</span>
+                                {% endif %}
+                            </div>
+                        {% empty %}
+                            <p style="font-size:0.85rem; color:var(--texto-secundario); margin-top:0.4rem;">
+                                {% if demanda.publicar_no_mural %}
+                                    Visível no Mural. Aguardando propostas de prestadores...
+                                {% else %}
+                                    Salva como privada (não exibida no Mural público).
+                                {% endif %}
+                            </p>
+                        {% endfor %}
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="info-box" style="text-align:center; padding:2rem;">
+            <p>Você ainda não criou nenhuma demanda de serviço.</p>
+            <a href="{% url 'criar_demanda' %}" class="btn btn--laranja btn--sm" style="margin-top:0.65rem;">
+                + Solicitar Serviço e Publicar no Mural
+            </a>
+        </div>
+    {% endif %}
+</section>
+{% endif %}
+
+<!-- =========================================================================
+     SEÇÃO 2 (PRESTADOR): MINHAS CANDIDATURAS ENVIADAS NO MURAL
+     ========================================================================= -->
+{% if user.tipo_usuario == 'prestador' %}
+<section>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <h2 style="color: var(--verde-escuro);">📋 Minhas Candidaturas no Mural de Demandas</h2>
+        <a href="{% url 'mural_demandas' %}" class="btn btn--verde btn--sm">Buscar Novas Demandas</a>
+    </div>
+
+    {% if minhas_candidaturas %}
+        <div class="grid-cards">
+            {% for cand in minhas_candidaturas %}
+                <article class="card">
+                    <div>
+                        <div class="card__topo">
+                            <span class="badge badge--categoria">{{ cand.demanda.categoria.nome }}</span>
+                            {% if cand.aceita %}
+                                <span class="badge badge--concluido">✓ Proposta Aceita</span>
+                            {% else %}
+                                <span class="badge badge--pendente">Aguardando Cliente</span>
+                            {% endif %}
+                        </div>
+                        <h3 class="card__titulo">{{ cand.demanda.titulo }}</h3>
+                        <p style="font-size:0.86rem; color:var(--texto-secundario);">
+                            Cliente: <strong>{{ cand.demanda.cliente.nome_exibicao }}</strong> |
+                            Local: {{ cand.demanda.bairro }}, {{ cand.demanda.cidade }}
+                        </p>
+                        <div class="info-box">
+                            <p><strong>Sua proposta:</strong> "{{ cand.mensagem }}"</p>
+                            {% if cand.valor_proposto %}
+                                <p><strong>Valor:</strong> R$ {{ cand.valor_proposto }}</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="info-box" style="text-align:center; padding:2rem;">
+            <p>Você ainda não se candidatou a nenhuma demanda no Mural.</p>
+            <a href="{% url 'mural_demandas' %}" class="btn btn--verde btn--sm" style="margin-top:0.65rem;">
+                Explorar Mural de Demandas
+            </a>
+        </div>
+    {% endif %}
+</section>
+{% endif %}
+{% endblock %}

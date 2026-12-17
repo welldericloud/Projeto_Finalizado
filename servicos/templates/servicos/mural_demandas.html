@@ -1,0 +1,121 @@
+{% extends 'usuarios/index.html' %}
+
+{% block titulo %}Mural de Demandas Disponíveis | Conecta Serviços{% endblock %}
+
+{% block conteudo %}
+<div class="page-header">
+    <div>
+        <h1>📋 Mural de Demandas Disponíveis</h1>
+        <p>Veja os serviços solicitados pelos clientes, confira a reputação de cada cliente e envie sua proposta.</p>
+    </div>
+    {% if user.tipo_usuario == 'cliente' %}
+        <a href="{% url 'criar_demanda' %}" class="btn btn--laranja">+ Postar Minha Demanda</a>
+    {% else %}
+        <a href="{% url 'kanban_servicos' %}" class="btn btn--azul btn--sm">🗂️ Abrir Kanban</a>
+    {% endif %}
+</div>
+
+<!-- Filtros do Mural -->
+<form method="GET" class="barra-filtros">
+    <div>
+        <label style="font-size:0.84rem; font-weight:600;">Buscar palavra-chave:</label>
+        <input type="text" name="busca" value="{{ busca_atual }}" class="form-control"
+               placeholder="Ex.: Ventilador, pintura, vazamento...">
+    </div>
+
+    <div>
+        <label style="font-size:0.84rem; font-weight:600;">Categoria:</label>
+        <select name="categoria" class="form-select">
+            <option value="">Todas as categorias</option>
+            {% for cat in categorias %}
+                <option value="{{ cat.id }}" {% if categoria_atual == cat.id|stringformat:"s" %}selected{% endif %}>
+                    {{ cat.nome }}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div>
+        <label style="font-size:0.84rem; font-weight:600;">Cidade ou Bairro:</label>
+        <input type="text" name="local" value="{{ local_atual }}" class="form-control"
+               placeholder="Ex.: Petrolina, Centro...">
+    </div>
+
+    <div style="display:flex; gap:0.5rem;">
+        <button type="submit" class="btn btn--verde">Filtrar</button>
+        <a href="{% url 'mural_demandas' %}" class="btn btn--neutro">Limpar</a>
+    </div>
+</form>
+
+<!-- Cards das Demandas Abertas -->
+{% if demandas %}
+    <div class="grid-cards">
+        {% for demanda in demandas %}
+            <article class="card">
+                <div>
+                    <div class="card__topo">
+                        <span class="badge badge--categoria">{{ demanda.categoria.nome }}</span>
+
+                        <!-- Reputação do Cliente (Média das últimas 100 avaliações) -->
+                        {% with rep=demanda.reputacao_cliente %}
+                            <span class="reputacao-pill" title="Média das últimas 100 avaliações deste cliente">
+                                <span class="reputacao-pill__estrela">★</span>
+                                {% if rep.1 > 0 %}
+                                    {{ rep.0 }} ({{ rep.1 }})
+                                {% else %}
+                                    Novo Cliente
+                                {% endif %}
+                            </span>
+                        {% endwith %}
+                    </div>
+
+                    <h3 class="card__titulo">{{ demanda.titulo }}</h3>
+                    <p class="card__descricao">{{ demanda.descricao }}</p>
+
+                    <div class="info-box">
+                        <p><strong>👤 Cliente:</strong> {{ demanda.cliente.nome_exibicao }}</p>
+                        <p><strong>📍 Local:</strong> {{ demanda.bairro }} — {{ demanda.cidade }}</p>
+                        <p><strong>🏠 Referência:</strong> {{ demanda.endereco }}</p>
+                        <p><strong>📅 Data:</strong> {{ demanda.data_desejada|date:"d/m/Y" }} ({{ demanda.get_horario_preferencial_display }})</p>
+                        <p><strong>📞 Contato:</strong> {{ demanda.telefone_contato }}</p>
+                        {% if demanda.orcamento_estimado %}
+                            <p><strong>💰 Orçamento Estimado:</strong> R$ {{ demanda.orcamento_estimado }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div>
+                    {% if demanda.cliente == user %}
+                        <span class="badge badge--confirmado">Publicada por você ({{ demanda.candidaturas.count }} propostas)</span>
+                    {% elif demanda.id in ids_candidatados %}
+                        <span class="badge badge--concluido">✓ Você já enviou candidatura</span>
+                    {% elif user.tipo_usuario == 'prestador' %}
+                        <form method="POST" action="{% url 'candidatar_demanda' demanda.id %}">
+                            {% csrf_token %}
+                            <div class="form-group" style="margin-bottom:0.5rem;">
+                                <input type="text" name="mensagem" required class="form-control"
+                                       placeholder="Escreva sua proposta ao cliente...">
+                            </div>
+                            <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+                                <input type="number" step="0.01" name="valor_proposto" class="form-control"
+                                       placeholder="Valor R$" style="max-width: 120px;">
+                                <input type="time" name="horario_proposto" value="09:00" class="form-control"
+                                       style="max-width: 115px;">
+                                <button type="submit" class="btn btn--verde" style="flex:1;">
+                                    Candidatar-se
+                                </button>
+                            </div>
+                        </form>
+                    {% else %}
+                        <span class="badge badge--pendente">Disponível para prestadores</span>
+                    {% endif %}
+                </div>
+            </article>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="info-box" style="text-align:center; padding:2.5rem;">
+        <p>Nenhuma demanda aberta encontrada no Mural com esses filtros.</p>
+    </div>
+{% endif %}
+{% endblock %}

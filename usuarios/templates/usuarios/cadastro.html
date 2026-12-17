@@ -1,0 +1,63 @@
+{% extends 'usuarios/index.html' %}
+
+{% block titulo %}Cadastro | Conecta Serviços{% endblock %}
+
+{% block conteudo %}
+<div class="form-card" style="max-width: 580px;">
+    <h2 style="color: var(--verde-escuro); margin-bottom: 0.35rem;">Crie sua conta gratuita</h2>
+    <p style="color: var(--texto-secundario); margin-bottom: 1.35rem; font-size: 0.92rem;">
+        Escolha se deseja atuar como <strong>Cliente</strong> (contratar e postar demandas) ou
+        <strong>Prestador</strong> (oferecer serviços e atender demandas).
+    </p>
+
+    <form method="POST">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+            <div class="alerta-msg error">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label for="{{ form.first_name.id_for_label }}">Nome:</label>
+                {{ form.first_name }}
+                <small style="color:#dc2626;">{{ form.first_name.errors }}</small>
+            </div>
+            <div class="form-group">
+                <label for="{{ form.last_name.id_for_label }}">Sobrenome:</label>
+                {{ form.last_name }}
+                <small style="color:#dc2626;">{{ form.last_name.errors }}</small>
+            </div>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label for="{{ form.username.id_for_label }}">Nome de usuário (login):</label>
+                {{ form.username }}
+                <small style="color:#dc2626;">{{ form.username.errors }}</small>
+            </div>
+            <div class="form-group">
+                <label for="{{ form.tipo_usuario.id_for_label }}">Tipo de conta:</label>
+                {{ form.tipo_usuario }}
+                <small style="color:#dc2626;">{{ form.tipo_usuario.errors }}</small>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="{{ form.email.id_for_label }}">E-mail:</label>
+            {{ form.email }}
+            <small style="color:#dc2626;">{{ form.email.errors }}</small>
+        </div>
+
+        <div class="form-group">
+            <label for="{{ form.senha.id_for_label }}">Senha:</label>
+            {{ form.senha }}
+            <small style="color:#dc2626;">{{ form.senha.errors }}</small>
+        </div>
+
+        <button type="submit" class="btn btn--verde" style="width:100%; padding:0.78rem;">
+            Concluir Cadastro
+        </button>
+    </form>
+</div>
+{% endblock %}

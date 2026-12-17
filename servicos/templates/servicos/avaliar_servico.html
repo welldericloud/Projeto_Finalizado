@@ -1,0 +1,93 @@
+{% extends 'usuarios/index.html' %}
+
+{% block titulo %}Avaliar Atendimento | Conecta Serviços{% endblock %}
+
+{% block conteudo %}
+<div class="page-header">
+    <div>
+        <h1>⭐ Avaliar {{ usuario_avaliado.nome_exibicao }}</h1>
+        <p>Avaliação mútua após conclusão confirmada por ambas as partes.</p>
+    </div>
+    <a href="{% url 'painel' %}" class="btn btn--neutro btn--sm">← Voltar ao Painel</a>
+</div>
+
+<div class="form-card" style="max-width: 580px; text-align: center;">
+    <div class="info-box" style="text-align: left; margin-bottom: 1.4rem;">
+        <p><strong>Serviço Concluído:</strong> {{ agendamento.titulo_servico }}</p>
+        <p><strong>Data do Atendimento:</strong> {{ agendamento.data|date:"d/m/Y" }}</p>
+        <p>
+            <strong>Avaliando:</strong> {{ usuario_avaliado.nome_exibicao }}
+            <span class="badge badge--categoria">{{ papel_avaliado|title }}</span>
+        </p>
+        <p>
+            <strong>Reputação Atual (últimas {{ total_atual }} avaliações):</strong>
+            {% if total_atual > 0 %}★ {{ media_atual }}{% else %}Ainda sem avaliações{% endif %}
+        </p>
+    </div>
+
+    <form method="POST">
+        {% csrf_token %}
+
+        <!-- Campo oculto preenchido pelo seletor visual de estrelas -->
+        {{ form.nota }}
+        {% if form.nota.errors %}
+            <div class="alerta-msg error">{{ form.nota.errors }}</div>
+        {% endif %}
+
+        <label style="font-weight: 700; font-size: 1.05rem; color: var(--verde-escuro);">
+            Clique nas estrelas para atribuir sua nota (1 a 5):
+        </label>
+
+        <div class="estrelas-container" id="grupo-estrelas">
+            <button type="button" class="estrela-btn" data-valor="1" title="1 - Ruim">★</button>
+            <button type="button" class="estrela-btn" data-valor="2" title="2 - Regular">★</button>
+            <button type="button" class="estrela-btn" data-valor="3" title="3 - Bom">★</button>
+            <button type="button" class="estrela-btn" data-valor="4" title="4 - Muito Bom">★</button>
+            <button type="button" class="estrela-btn" data-valor="5" title="5 - Excelente">★</button>
+        </div>
+
+        <p id="legenda-nota" style="font-weight: 700; color: var(--laranja-destaque); margin-bottom: 1.2rem;">
+            Selecione de 1 a 5 estrelas
+        </p>
+
+        <div class="form-group" style="text-align: left;">
+            <label for="{{ form.comentario.id_for_label }}">Comentário sobre o atendimento (opcional):</label>
+            {{ form.comentario }}
+        </div>
+
+        <button type="submit" class="btn btn--verde" style="width:100%; padding:0.82rem; font-size:1rem;">
+            ✓ Enviar Avaliação
+        </button>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Script de seleção interativa das 5 estrelas
+    const botoes = document.querySelectorAll('.estrela-btn');
+    const campoNota = document.getElementById('id_nota_estrela');
+    const legenda = document.getElementById('legenda-nota');
+
+    const textos = {
+        1: '1 Estrela — Experiência Ruim',
+        2: '2 Estrelas — Regular',
+        3: '3 Estrelas — Bom Atendimento',
+        4: '4 Estrelas — Muito Bom',
+        5: '5 Estrelas — Excelente!'
+    };
+
+    botoes.forEach(btn => {
+        btn.addEventListener('click', function () {
+            const nota = parseInt(this.getAttribute('data-valor'));
+            campoNota.value = nota;
+            legenda.textContent = textos[nota];
+
+            botoes.forEach(item => {
+                const v = parseInt(item.getAttribute('data-valor'));
+                item.classList.toggle('ativa', v <= nota);
+            });
+        });
+    });
+</script>
+{% endblock %}

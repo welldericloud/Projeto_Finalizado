@@ -1,0 +1,122 @@
+{% extends 'usuarios/index.html' %}
+
+{% block titulo %}Solicitar Serviço ou Postar no Mural | Conecta Serviços{% endblock %}
+
+{% block conteudo %}
+<div class="page-header">
+    <div>
+        <h1>📢 Solicitar Serviço</h1>
+        <p>Descreva o que precisa, escolha a categoria, informe o local e publique no Mural de Demandas.</p>
+    </div>
+    <a href="{% url 'painel' %}" class="btn btn--neutro btn--sm">← Voltar ao Painel</a>
+</div>
+
+<div class="form-card">
+    <form method="POST" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+            <div class="alerta-msg error">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <!-- Categoria e Título -->
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label for="{{ form.categoria.id_for_label }}">Categoria do Serviço *</label>
+                {{ form.categoria }}
+                <small style="color:#dc2626;">{{ form.categoria.errors }}</small>
+            </div>
+            <div class="form-group">
+                <label for="{{ form.titulo.id_for_label }}">Título Resumido da Demanda *</label>
+                {{ form.titulo }}
+                <small style="color:#dc2626;">{{ form.titulo.errors }}</small>
+            </div>
+        </div>
+
+        <!-- Descrição -->
+        <div class="form-group">
+            <label for="{{ form.descricao.id_for_label }}">Descrição Detalhada *</label>
+            {{ form.descricao }}
+            <small style="color:#dc2626;">{{ form.descricao.errors }}</small>
+        </div>
+
+        <!-- Localização -->
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label for="{{ form.cidade.id_for_label }}">Cidade *</label>
+                {{ form.cidade }}
+                <small style="color:#dc2626;">{{ form.cidade.errors }}</small>
+            </div>
+            <div class="form-group">
+                <label for="{{ form.bairro.id_for_label }}">Bairro *</label>
+                {{ form.bairro }}
+                <small style="color:#dc2626;">{{ form.bairro.errors }}</small>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="{{ form.endereco.id_for_label }}">Endereço / Ponto de Referência *</label>
+            {{ form.endereco }}
+            <small style="color:#dc2626;">{{ form.endereco.errors }}</small>
+        </div>
+
+        <!-- Dados Mínimos Necessários -->
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label for="{{ form.data_desejada.id_for_label }}">Data Desejada *</label>
+                {{ form.data_desejada }}
+                <small style="color:#dc2626;">{{ form.data_desejada.errors }}</small>
+            </div>
+            <div class="form-group">
+                <label for="{{ form.horario_preferencial.id_for_label }}">Turno Preferencial *</label>
+                {{ form.horario_preferencial }}
+            </div>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label for="{{ form.telefone_contato.id_for_label }}">Telefone / WhatsApp de Contato *</label>
+                {{ form.telefone_contato }}
+                <small style="color:#dc2626;">{{ form.telefone_contato.errors }}</small>
+            </div>
+            <div class="form-group">
+                <label for="{{ form.orcamento_estimado.id_for_label }}">Orçamento Estimado (R$ - Opcional)</label>
+                {{ form.orcamento_estimado }}
+            </div>
+        </div>
+
+        <!-- Checkbox Destacado: Publicar no Mural de Demandas (Requisito 2) -->
+        <label class="mural-toggle" for="id_publicar_no_mural">
+            {{ form.publicar_no_mural }}
+            <div>
+                <strong style="color: var(--verde-escuro); font-size: 1rem; display: block;">
+                    📋 Publicar esta demanda no Mural de Serviços Disponíveis
+                </strong>
+                <span id="texto-ajuda-mural" style="font-size: 0.88rem; color: var(--texto-secundario);">
+                    Marcado: Prestadores cadastrados poderão visualizar esta solicitação no Mural e enviar propostas.
+                </span>
+            </div>
+        </label>
+
+        <div class="grupo-acoes" style="justify-content: flex-end;">
+            <a href="{% url 'painel' %}" class="btn btn--neutro">Cancelar</a>
+            <button type="submit" class="btn btn--verde">✓ Confirmar Solicitação</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Atualiza dinamicamente a explicação conforme o cliente marca ou desmarca o Mural
+    const cbMural = document.getElementById('id_publicar_no_mural');
+    const txtAjuda = document.getElementById('texto-ajuda-mural');
+    if (cbMural && txtAjuda) {
+        cbMural.addEventListener('change', function () {
+            txtAjuda.textContent = this.checked
+                ? 'Marcado: Prestadores cadastrados poderão visualizar esta solicitação no Mural e enviar propostas.'
+                : 'Desmarcado: Sua solicitação ficará salva apenas no seu painel privado, sem aparecer no Mural.';
+        });
+    }
+</script>
+{% endblock %}

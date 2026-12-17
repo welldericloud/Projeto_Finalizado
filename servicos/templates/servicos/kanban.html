@@ -1,0 +1,302 @@
+{% extends 'usuarios/index.html' %}
+
+{% block titulo %}Quadro Kanban de Serviços | Conecta Serviços{% endblock %}
+
+{% block conteudo %}
+<div class="page-header">
+    <div>
+        <h1>🗂️ Quadro Kanban de Serviços</h1>
+        <p>Arraste os cartões entre as colunas ou use os botões rápidos para avançar o status do atendimento.</p>
+    </div>
+    <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+        {% if user.tipo_usuario == 'cliente' %}
+            <a href="{% url 'criar_demanda' %}" class="btn btn--laranja btn--sm">+ Nova Demanda</a>
+        {% else %}
+            <a href="{% url 'mural_demandas' %}" class="btn btn--verde btn--sm">📋 Mural de Demandas</a>
+        {% endif %}
+        <a href="{% url 'painel' %}" class="btn btn--neutro btn--sm">← Visão em Lista (Painel)</a>
+    </div>
+</div>
+
+<!-- Barra de Filtro Rápido em Tempo Real (JavaScript) -->
+<div class="kanban-toolbar">
+    <div style="display:flex; align-items:center; gap:0.75rem; flex:1; min-width:240px;">
+        <strong>🔎 Filtrar cartões:</strong>
+        <input type="text" id="filtro-kanban" class="form-control" style="max-width: 340px;"
+               placeholder="Digite nome do serviço, categoria ou pessoa...">
+    </div>
+    <div style="font-size: 0.85rem; color: var(--texto-secundario);">
+        💡 <strong>Dica:</strong> Arraste um card para avançar a etapa ou clique nos botões do cartão.
+    </div>
+</div>
+
+<!-- Token CSRF disponível para requisições AJAX do Drag & Drop -->
+<input type="hidden" id="csrf-token-kanban" value="{{ csrf_token }}">
+
+<!-- =========================================================================
+     BOARD KANBAN COM 5 COLUNAS DE FLUXO DE TRABALHO
+     ========================================================================= -->
+<div class="kanban-board">
+
+    <!-- COLUNA 1: ABERTOS / PENDENTES -->
+    <div class="kanban-coluna" data-coluna="pendentes">
+        <div class="kanban-coluna__header kanban-coluna__header--pendente">
+            <span>1. Abertos / Pendentes</span>
+            <span class="kanban-contador">{{ total_col_1 }}</span>
+        </div>
+
+        <!-- Demandas abertas no Mural (Visão do Cliente) -->
+        {% for demanda in demandas_abertas %}
+            <div class="kanban-card item-kanban" data-texto="{{ demanda.titulo }} {{ demanda.categoria.nome }}">
+                <span class="badge badge--categoria">Mural • {{ demanda.categoria.nome }}</span>
+                <div class="kanban-card__titulo">{{ demanda.titulo }}</div>
+                <div class="kanban-card__meta">📅 {{ demanda.data_desejada|date:"d/m/Y" }} • {{ demanda.cidade }}</div>
+                <div class="kanban-card__meta">👥 {{ demanda.candidaturas.count }} proposta(s) recebida(s)</div>
+                <div class="grupo-acoes">
+                    <a href="{% url 'painel' %}" class="btn btn--azul btn--sm" style="width:100%;">
+                        Ver Propostas
+                    </a>
+                </div>
+            </div>
+        {% endfor %}
+
+        <!-- Candidaturas enviadas no Mural (Visão do Prestador) -->
+        {% for cand in candidaturas_pendentes %}
+            <div class="kanban-card item-kanban" data-texto="{{ cand.demanda.titulo }} {{ cand.demanda.cliente.nome_exibicao }}">
+                <span class="badge badge--pendente">Proposta Enviada</span>
+                <div class="kanban-card__titulo">{{ cand.demanda.titulo }}</div>
+                <div class="kanban-card__meta">👤 Cliente: {{ cand.demanda.cliente.nome_exibicao }}</div>
+                <div class="kanban-card__meta">📅 {{ cand.demanda.data_desejada|date:"d/m/Y" }}</div>
+            </div>
+        {% endfor %}
+
+        <!-- Agendamentos diretos pendentes -->
+        {% for ag in col_pendentes %}
+            <div class="kanban-card item-kanban"
+                 draggable="true"
+                 data-agendamento-id="{{ ag.id }}"
+                 data-texto="{{ ag.titulo_servico }} {{ ag.categoria_nome }} {{ ag.outra_parte.nome_exibicao }}">
+                <span class="badge badge--pendente">{{ ag.categoria_nome }}</span>
+                <div class="kanban-card__titulo">{{ ag.titulo_servico }}</div>
+                <div class="kanban-card__meta">👤 {{ ag.outra_parte.nome_exibicao }}</div>
+                <div class="kanban-card__meta">📅 {{ ag.data|date:"d/m/Y" }} às {{ ag.horario_inicio|time:"H:i" }}</div>
+
+                {% if user.tipo_usuario == 'prestador' %}
+                    <div class="grupo-acoes">
+                        <form method="POST" action="{% url 'atualizar_agendamento' ag.id 'confirmar' %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{% url 'kanban_servicos' %}">
+                            <button type="submit" class="btn btn--verde btn--sm">✓ Aceitar</button>
+                        </form>
+                        <form method="POST" action="{% url 'atualizar_agendamento' ag.id 'recusar' %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{% url 'kanban_servicos' %}">
+                            <button type="submit" class="btn btn--perigo-outline btn--sm">✕ Recusar</button>
+                        </form>
+                    </div>
+                {% endif %}
+            </div>
+        {% endfor %}
+    </div>
+
+    <!-- COLUNA 2: CONFIRMADOS / EM EXECUÇÃO -->
+    <div class="kanban-coluna" data-coluna="confirmados">
+        <div class="kanban-coluna__header kanban-coluna__header--confirmado">
+            <span>2. Confirmados</span>
+            <span class="kanban-contador">{{ col_confirmados|length }}</span>
+        </div>
+
+        {% for ag in col_confirmados %}
+            <div class="kanban-card item-kanban"
+                 draggable="true"
+                 data-agendamento-id="{{ ag.id }}"
+                 data-texto="{{ ag.titulo_servico }} {{ ag.categoria_nome }} {{ ag.outra_parte.nome_exibicao }}">
+                <span class="badge badge--confirmado">{{ ag.categoria_nome }}</span>
+                <div class="kanban-card__titulo">{{ ag.titulo_servico }}</div>
+                <div class="kanban-card__meta">👤 {{ ag.outra_parte.nome_exibicao }}</div>
+                <div class="kanban-card__meta">📅 {{ ag.data|date:"d/m/Y" }} às {{ ag.horario_inicio|time:"H:i" }}</div>
+
+                <div class="grupo-acoes">
+                    <form method="POST" action="{% url 'confirmar_status_agendamento' ag.id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{% url 'kanban_servicos' %}">
+                        <input type="hidden" name="decisao" value="concluido">
+                        <button type="submit" class="btn btn--verde btn--sm">✓ Concluído</button>
+                    </form>
+                    <form method="POST" action="{% url 'confirmar_status_agendamento' ag.id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{% url 'kanban_servicos' %}">
+                        <input type="hidden" name="decisao" value="cancelado">
+                        <button type="submit" class="btn btn--perigo-outline btn--sm">✕ Cancelar</button>
+                    </form>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+
+    <!-- COLUNA 3: AGUARDANDO CONFIRMAÇÃO BILATERAL -->
+    <div class="kanban-coluna" data-coluna="aguardando">
+        <div class="kanban-coluna__header kanban-coluna__header--aguardando">
+            <span>3. Confirmação Bilateral</span>
+            <span class="kanban-contador">{{ col_aguardando|length }}</span>
+        </div>
+
+        {% for ag in col_aguardando %}
+            <div class="kanban-card item-kanban"
+                 draggable="true"
+                 data-agendamento-id="{{ ag.id }}"
+                 data-texto="{{ ag.titulo_servico }} {{ ag.categoria_nome }} {{ ag.outra_parte.nome_exibicao }}">
+                <span class="badge badge--{{ ag.status }}">{{ ag.get_status_display }}</span>
+                <div class="kanban-card__titulo">{{ ag.titulo_servico }}</div>
+                <div class="kanban-card__meta">👤 {{ ag.outra_parte.nome_exibicao }}</div>
+                <div class="kanban-card__meta">Cliente: <strong>{{ ag.get_confirmacao_cliente_display }}</strong></div>
+                <div class="kanban-card__meta">Prestador: <strong>{{ ag.get_confirmacao_prestador_display }}</strong></div>
+
+                <div class="grupo-acoes">
+                    <form method="POST" action="{% url 'confirmar_status_agendamento' ag.id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{% url 'kanban_servicos' %}">
+                        <input type="hidden" name="decisao" value="concluido">
+                        <button type="submit" class="btn btn--verde btn--sm">✓ Confirmar Concluído</button>
+                    </form>
+                    <form method="POST" action="{% url 'confirmar_status_agendamento' ag.id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{% url 'kanban_servicos' %}">
+                        <input type="hidden" name="decisao" value="cancelado">
+                        <button type="submit" class="btn btn--perigo-outline btn--sm">✕ Cancelar</button>
+                    </form>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+
+    <!-- COLUNA 4: CONCLUÍDOS (LIBERA AVALIAÇÃO MÚTUA) -->
+    <div class="kanban-coluna" data-coluna="concluidos">
+        <div class="kanban-coluna__header kanban-coluna__header--concluido">
+            <span>4. Concluídos / Avaliar</span>
+            <span class="kanban-contador">{{ col_concluidos|length }}</span>
+        </div>
+
+        {% for ag in col_concluidos %}
+            <div class="kanban-card item-kanban"
+                 data-texto="{{ ag.titulo_servico }} {{ ag.categoria_nome }} {{ ag.outra_parte.nome_exibicao }}">
+                <span class="badge badge--concluido">✓ Concluído</span>
+                <div class="kanban-card__titulo">{{ ag.titulo_servico }}</div>
+                <div class="kanban-card__meta">👤 {{ ag.outra_parte.nome_exibicao }}</div>
+                <div class="kanban-card__meta">📅 {{ ag.data|date:"d/m/Y" }}</div>
+
+                <div class="grupo-acoes">
+                    {% if not ag.ja_avaliei %}
+                        <a href="{% url 'avaliar_agendamento' ag.id %}" class="btn btn--laranja btn--sm" style="width:100%;">
+                            ⭐ Avaliar Agora
+                        </a>
+                    {% else %}
+                        <span class="badge badge--concluido">✓ Já Avaliado</span>
+                    {% endif %}
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+
+    <!-- COLUNA 5: CANCELADOS / RECUSADOS -->
+    <div class="kanban-coluna" data-coluna="cancelados">
+        <div class="kanban-coluna__header kanban-coluna__header--cancelado">
+            <span>5. Cancelados / Recusados</span>
+            <span class="kanban-contador">{{ col_cancelados|length }}</span>
+        </div>
+
+        {% for ag in col_cancelados %}
+            <div class="kanban-card item-kanban"
+                 data-texto="{{ ag.titulo_servico }} {{ ag.categoria_nome }} {{ ag.outra_parte.nome_exibicao }}">
+                <span class="badge badge--{{ ag.status }}">{{ ag.get_status_display }}</span>
+                <div class="kanban-card__titulo">{{ ag.titulo_servico }}</div>
+                <div class="kanban-card__meta">👤 {{ ag.outra_parte.nome_exibicao }}</div>
+                <div class="kanban-card__meta">📅 {{ ag.data|date:"d/m/Y" }}</div>
+            </div>
+        {% endfor %}
+    </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // =========================================================================
+    // 1. FILTRO DE PESQUISA INSTANTÂNEO NOS CARTÕES DO KANBAN
+    // =========================================================================
+    const campoFiltro = document.getElementById('filtro-kanban');
+    if (campoFiltro) {
+        campoFiltro.addEventListener('input', function () {
+            const termo = this.value.toLowerCase().trim();
+            document.querySelectorAll('.item-kanban').forEach(card => {
+                const textoCard = (card.getAttribute('data-texto') || '').toLowerCase();
+                card.style.display = textoCard.includes(termo) ? 'block' : 'none';
+            });
+        });
+    }
+
+    // =========================================================================
+    // 2. DRAG & DROP NATIVO HTML5 ENTRE COLUNAS DO KANBAN
+    // =========================================================================
+    let cardArrastado = null;
+
+    document.querySelectorAll('.kanban-card[draggable="true"]').forEach(card => {
+        card.addEventListener('dragstart', function () {
+            cardArrastado = this;
+            this.classList.add('dragging');
+        });
+
+        card.addEventListener('dragend', function () {
+            this.classList.remove('dragging');
+            cardArrastado = null;
+        });
+    });
+
+    document.querySelectorAll('.kanban-coluna').forEach(coluna => {
+        coluna.addEventListener('dragover', function (e) {
+            e.preventDefault(); // Necessário para permitir soltar o card na coluna
+            this.classList.add('drag-over');
+        });
+
+        coluna.addEventListener('dragleave', function () {
+            this.classList.remove('drag-over');
+        });
+
+        coluna.addEventListener('drop', function (e) {
+            e.preventDefault();
+            this.classList.remove('drag-over');
+
+            if (!cardArrastado) return;
+
+            const agendamentoId = cardArrastado.getAttribute('data-agendamento-id');
+            const colunaDestino = this.getAttribute('data-coluna');
+            const csrfToken = document.getElementById('csrf-token-kanban').value;
+
+            // Envia a movimentação para o backend Django validar as regras de negócio
+            fetch("{% url 'kanban_mover_card' %}", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify({
+                    agendamento_id: agendamentoId,
+                    coluna_destino: colunaDestino
+                })
+            })
+            .then(resp => resp.json())
+            .then(dados => {
+                if (dados.ok) {
+                    // Recarrega o quadro para atualizar contadores, badges e botões
+                    window.location.reload();
+                } else {
+                    alert(dados.erro || 'Não foi possível mover este cartão.');
+                }
+            })
+            .catch(() => {
+                alert('Erro de comunicação ao atualizar o cartão.');
+            });
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends 'usuarios/index.html' %}
+
+{% block titulo %}Entrar | Conecta Serviços{% endblock %}
+
+{% block conteudo %}
+<div class="form-card form-card--estreito">
+    <h2 style="color: var(--verde-escuro); margin-bottom: 0.35rem;">Entrar na sua conta</h2>
+    <p style="color: var(--texto-secundario); margin-bottom: 1.35rem; font-size: 0.92rem;">
+        Acesse seu painel, o Mural de Demandas e o Quadro Kanban.
+    </p>
+
+    <form method="POST">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+            <div class="alerta-msg error">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <div class="form-group">
+            <label for="{{ form.username.id_for_label }}">Nome de usuário:</label>
+            {{ form.username }}
+            <small style="color:#dc2626;">{{ form.username.errors }}</small>
+        </div>
+
+        <div class="form-group">
+            <label for="{{ form.password.id_for_label }}">Senha:</label>
+            {{ form.password }}
+            <small style="color:#dc2626;">{{ form.password.errors }}</small>
+        </div>
+
+        <button type="submit" class="btn btn--verde" style="width:100%; padding:0.78rem;">
+            Entrar no Sistema
+        </button>
+    </form>
+
+    <p style="margin-top: 1.2rem; text-align: center; font-size: 0.9rem;">
+        Ainda não tem uma conta?
+        <a href="{% url 'cadastro' %}" style="color: var(--verde-primario); font-weight: 700;">Cadastre-se aqui</a>
+    </p>
+</div>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends 'usuarios/index.html' %}
+
+{% block titulo %}Solicitar Agendamento | Conecta Serviços{% endblock %}
+
+{% block conteudo %}
+<div class="page-header">
+    <div>
+        <h1>📅 Solicitar Agendamento</h1>
+        <p>Escolha a data e o horário desejados para contratar este serviço.</p>
+    </div>
+    <a href="{% url 'catalogo' %}" class="btn btn--neutro btn--sm">← Voltar ao Catálogo</a>
+</div>
+
+<div class="form-card" style="max-width: 620px;">
+    <div class="info-box" style="margin-bottom: 1.35rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3 style="color:var(--verde-escuro);">{{ servico.nome }}</h3>
+            <span class="reputacao-pill">
+                ★ {{ servico.reputacao_prestador.0 }} ({{ servico.reputacao_prestador.1 }})
+            </span>
+        </div>
+        <p><strong>Categoria:</strong> {{ servico.categoria.nome }}</p>
+        <p><strong>Prestador:</strong> {{ servico.prestador.nome_exibicao }}</p>
+        <p><strong>Valor:</strong> R$ {{ servico.valor }} | <strong>Duração:</strong> {{ servico.duracao_minutos }} min</p>
+    </div>
+
+    <form method="POST">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn--verde" style="width:100%; padding:0.8rem;">
+            ✓ Enviar Solicitação de Agendamento
+        </button>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends 'usuarios/index.html' %}
+
+{% block titulo %}Meus Serviços | Conecta Serviços{% endblock %}
+
+{% block conteudo %}
+<div class="page-header">
+    <div>
+        <h1>💼 Meus Serviços Cadastrados</h1>
+        <p>Serviços ativos que aparecem para os clientes no Catálogo.</p>
+    </div>
+    <div style="display:flex; gap:0.6rem;">
+        <a href="{% url 'novo_servico' %}" class="btn btn--verde btn--sm">+ Cadastrar Novo Serviço</a>
+        <a href="{% url 'painel' %}" class="btn btn--neutro btn--sm">← Painel</a>
+    </div>
+</div>
+
+{% if servicos %}
+    <div class="grid-cards">
+        {% for servico in servicos %}
+            <article class="card">
+                <div>
+                    <div class="card__topo">
+                        <span class="badge badge--categoria">{{ servico.categoria.nome }}</span>
+                        <span class="badge badge--concluido">Ativo</span>
+                    </div>
+                    <h3 class="card__titulo">{{ servico.nome }}</h3>
+                    <p class="card__descricao">{{ servico.descricao }}</p>
+                </div>
+                <div class="info-box">
+                    <p><strong>💰 Valor Base:</strong> R$ {{ servico.valor }}</p>
+                    <p><strong>⏱️ Duração:</strong> {{ servico.duracao_minutos }} minutos</p>
+                </div>
+            </article>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="info-box" style="text-align:center; padding:2.5rem;">
+        <p>Você ainda não cadastrou nenhum serviço no catálogo.</p>
+        <a href="{% url 'novo_servico' %}" class="btn btn--verde btn--sm" style="margin-top:0.75rem;">
+            + Cadastrar Primeiro Serviço
+        </a>
+    </div>
+{% endif %}
+{% endblock %}

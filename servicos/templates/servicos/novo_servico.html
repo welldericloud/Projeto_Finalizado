@@ -1,0 +1,24 @@
+{% extends 'usuarios/index.html' %}
+
+{% block titulo %}Cadastrar Serviço | Conecta Serviços{% endblock %}
+
+{% block conteudo %}
+<div class="page-header">
+    <div>
+        <h1>+ Cadastrar Novo Serviço</h1>
+        <p>Disponibilize seu serviço no catálogo informando preço e duração média em minutos.</p>
+    </div>
+    <a href="{% url 'meus_servicos' %}" class="btn btn--neutro btn--sm">← Meus Serviços</a>
+</div>
+
+<div class="form-card">
+    <form method="POST">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <div class="grupo-acoes" style="justify-content:flex-end;">
+            <a href="{% url 'painel' %}" class="btn btn--neutro">Cancelar</a>
+            <button type="submit" class="btn btn--verde">✓ Salvar Serviço</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

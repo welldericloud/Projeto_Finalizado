@@ -1,0 +1,62 @@
+{% extends 'usuarios/index.html' %}
+
+{% block titulo %}Cadastrar Disponibilidade | Conecta Serviços{% endblock %}
+
+{% block conteudo %}
+<div class="page-header">
+    <div>
+        <h1>⏰ Configurar Disponibilidade Semanal</h1>
+        <p>Marque os dias da semana em que você atende e informe seus horários.</p>
+    </div>
+    <a href="{% url 'minhas_disponibilidades' %}" class="btn btn--neutro btn--sm">Ver Horários Salvos</a>
+</div>
+
+<div class="form-card">
+    {% if erros %}
+        <div class="mensagens">
+            {% for erro in erros %}
+                <div class="alerta-msg error">{{ erro }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <form method="POST">
+        {% csrf_token %}
+        {% for dia in linhas_dias %}
+            <div class="info-box">
+                <label style="display:flex; align-items:center; gap:0.5rem; font-size:1rem; cursor:pointer;">
+                    <input type="checkbox" name="dias" value="{{ dia.valor }}" {% if dia.marcado %}checked{% endif %}
+                           style="width:18px; height:18px; accent-color:var(--verde-primario);">
+                    <strong>{{ dia.nome }}</strong>
+                </label>
+
+                <div class="form-grid-2" style="margin-top:0.75rem;">
+                    <div>
+                        <label for="inicio_{{ dia.valor }}">Início do expediente:</label>
+                        <input type="time" id="inicio_{{ dia.valor }}" name="inicio_{{ dia.valor }}" value="{{ dia.inicio }}" class="form-control">
+                    </div>
+                    <div>
+                        <label for="fim_{{ dia.valor }}">Fim do expediente:</label>
+                        <input type="time" id="fim_{{ dia.valor }}" name="fim_{{ dia.valor }}" value="{{ dia.fim }}" class="form-control">
+                    </div>
+                </div>
+
+                <div class="form-grid-2" style="margin-top:0.65rem;">
+                    <div>
+                        <label for="intervalo_inicio_{{ dia.valor }}">Início do intervalo (opcional):</label>
+                        <input type="time" id="intervalo_inicio_{{ dia.valor }}" name="intervalo_inicio_{{ dia.valor }}" value="{{ dia.intervalo_inicio }}" class="form-control">
+                    </div>
+                    <div>
+                        <label for="intervalo_fim_{{ dia.valor }}">Fim do intervalo (opcional):</label>
+                        <input type="time" id="intervalo_fim_{{ dia.valor }}" name="intervalo_fim_{{ dia.valor }}" value="{{ dia.intervalo_fim }}" class="form-control">
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+
+        <button type="submit" class="btn btn--verde" style="width:100%; margin-top:0.75rem;">
+            ✓ Salvar Disponibilidades
+        </button>
+    </form>
+</div>
+{% endblock %}
