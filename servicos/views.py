@@ -488,6 +488,10 @@ def aceitar_candidatura(request, candidatura_id):
 @login_required
 @login_required
 def confirmar_status_agendamento(request, agendamento_id):
+    """
+    Registra a confirmação do cliente OU do prestador informando se o serviço
+    foi 'concluido' ou 'cancelado'.
+    """
     agendamento = get_object_or_404(
         Agendamento.objects.select_related('cliente', 'prestador', 'servico', 'servico__prestador'),
         id=agendamento_id
@@ -503,12 +507,40 @@ def confirmar_status_agendamento(request, agendamento_id):
     is_prestador = (request.user.id in prestador_ids)
 
     if not (is_cliente or is_prestador):
-        return HttpResponse(
-            f"SEM PERMISSAO | user={request.user.id} ({request.user.tipo_usuario}) | "
-            f"cliente={agendamento.cliente_id} | prestador_id={agendamento.prestador_id} | "
-            f"servico_prestador={agendamento.servico.prestador_id if agendamento.servico_id else None}",
-            status=403
-        )
+        raise PermissionDenied
+
+    if request.method == 'POST':
+        decisao = request.POST.get('decisao')
+        motivo = request.POST.get('motivo_cancelamento', '').strip()
+
+        if decisao not in ('concluido', 'cancelado'):
+            messages.error(request, 'Opção inválida.')
+            return redirect(request.POST.get('next') or 'painel')
+
+        agendamento.registrar_confirmacao(request.user, decisao, motivo=motivo)
+
+        if agendamento.status == Agendamento.Status.CONCLUIDO:
+            messages.success(
+                request,
+                'Serviço CONCLUÍDO por ambas as partes! A avaliação mútua está liberada.'
+            )
+            return redirect('avaliar_agendamento', agendamento_id=agendamento.id)
+        elif agendamento.status == Agendamento.Status.CANCELADO:
+            messages.info(request, 'Cancelamento/exclusão confirmado por ambas as partes.')
+        elif agendamento.status == Agendamento.Status.DIVERGENTE:
+            messages.warning(
+                request,
+                'Atenção: uma parte marcou como Concluído e a outra como Cancelado. '
+                'Ambos precisam alinhar a mesma decisão para encerrar corretamente.'
+            )
+        else:
+            messages.info(
+                request,
+                'Sua confirmação foi registrada! Agora a outra parte precisa confirmar também '
+                'para concluir o serviço e liberar a avaliação.'
+            )
+
+    return redirect(request.POST.get('next') or 'painel')
 
 
 @login_required
